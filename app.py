@@ -78,7 +78,10 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .policy {{ background: {INK}; color: #F2EEE8; padding: 28px 32px; margin-top: 18px; }}
 .policy .k {{ font-size: 12px; letter-spacing: .12em; color: {PINK_T}; font-weight: 700; }}
 .policy .t {{ font-family: {FONT}; font-size: clamp(22px, 2.6vw, 28px); font-weight: 700; margin: 8px 0 10px; line-height: 1.35; }}
+.policy .q {{ font-size: 17px; color: #FFFFFF; margin: 10px 0 18px; padding-bottom: 16px; border-bottom: 1px solid #4A4044; }}
 .policy .s {{ color: #DCD4CA; font-size: 16px; line-height: 1.7; }}
+.bridge {{ margin-top: 26px; font-size: 15px; line-height: 1.7; background: #FFFFFF; border: 1px solid #E6E0D7; padding: 16px 20px; }}
+.bridge b {{ color: {PINK}; }}
 .policy .s b {{ color: #FFFFFF; }}
 .policy li {{ color: #DCD4CA; font-size: 15px; line-height: 1.7; }}
 .ev {{ margin-top: 64px; font-size: 13px; font-weight: 700; letter-spacing: .12em; color: {MUTED}; }}
@@ -245,9 +248,13 @@ st.markdown(f"""
 # ---------------- 결론 ----------------
 st.markdown(f"""
 <div class="policy">
+  <div class="k">질문</div>
+  <div class="q">1위 영화 쏠림이 심해졌다. 그럼 스크린 상한제가 필요할까?</div>
   <div class="k">결론</div>
   <div class="t">대작을 막아도 다른 영화가 살아나는 효과는 작고 짧다</div>
-  <div class="s">줄어든 건 <b>극장 시장 전체</b>이고, 그 안에서 더 크게 줄어든 <b>중간급 한국영화</b>를 들여다봐야 한다.</div>
+  <div class="s">쏠림은 극장이 상영을 몰아줘서가 아니라 <b>관객이 골라서</b> 생겼다.
+  그래서 상영을 묶어도 다른 영화로 갈 관객이 적다.<br>
+  줄어든 건 <b>극장 시장 전체</b>이고, 그 안에서 더 크게 줄어든 <b>중간급 한국영화</b>를 들여다봐야 한다.</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -256,17 +263,17 @@ rec_max = g0["rec"].dropna().max()
 rec_n = f"{int(rec_max)}주 안" if pd.notna(rec_max) else "—"
 st.markdown(f"""
 <div class="kpis" style="margin-top:22px">
-  <div class="kpi"><div class="k">결과 1 · 잠식이 작다</div>
+  <div class="kpi"><div class="k">결과 1 · 쏠림은 관객 선택</div>
+    <div class="n">{gap1:+.1f}%p</div>
+    <div class="l">1위 영화의 상영 점유율 −<br>관객 점유율<br>(수요보다 상영을 덜 받음)</div>
+    <a class="go" href="#sec-02">근거 02 ↓</a></div>
+  <div class="kpi"><div class="k">결과 2 · 돌려받을 관객이 적다</div>
     <div class="n" style="color:{PINK}">{10 * b:+.1f}만</div>
     <div class="l">1위가 10만 명 더 모을 때<br>다른 영화 관객 변화<br>(전체 시장은 {10 * (1 + b):+.1f}만)</div>
-    <a class="go" href="#sec-02">근거 02 ↓</a></div>
-  <div class="kpi"><div class="k">결과 2 · 영향이 짧다</div>
+    <a class="go" href="#sec-03">근거 03 ↓</a></div>
+  <div class="kpi"><div class="k">결과 3 · 영향이 짧다</div>
     <div class="n" style="color:{MINT_TXT}">{rec_n}</div>
     <div class="l">천만 영화 개봉 주에 줄었던<br>다른 영화 관객이<br>개봉 전 수준으로 회복</div>
-    <a class="go" href="#sec-03">근거 03 ↓</a></div>
-  <div class="kpi"><div class="k">결과 3 · 몰아주기 없음</div>
-    <div class="n">{gap1:+.1f}%p</div>
-    <div class="l">1위 영화의 상영 점유율 −<br>관객 점유율<br>(관객보다 상영을 덜 받음)</div>
     <a class="go" href="#sec-04">근거 04 ↓</a></div>
   <div class="kpi"><div class="k">결과 4 · 진짜 변화</div>
     <div class="n">{mid_kr[2019]} → {kr_txt}편</div>
@@ -279,7 +286,7 @@ st.markdown(f"""
 # ---------------- ① 쏠림 (배경) ----------------
 wy = st.session_state.get("waffle_year", last) if st.session_state.get("waffle_year") in years else last
 cr1, cr3 = share.loc[wy, "top1_share"], share.loc[wy, "top3_share"]
-section("01 · 배경", f"{wy}년, 관객 100명 중 {round(cr1 * 100)}명이 1위 영화를 봤다",
+section("01 · 현상", f"{wy}년, 관객 100명 중 {round(cr1 * 100)}명이 1위 영화를 봤다",
         "주 평균 관객 점유율 · 쏠림이 심해지니 대작 규제 이야기가 나온다")
 wy = st.radio("점으로 볼 연도", years, index=years.index(wy), horizontal=True, key="waffle_year",
               label_visibility="collapsed")
@@ -316,10 +323,45 @@ with c2:
                 xaxis=dict(visible=False, range=[0, 1]),
                 yaxis=dict(autorange="reversed", tickfont=dict(size=15), ticks=""))
     st.plotly_chart(fig, config=PLOT_CFG, width="stretch")
+st.markdown('<div class="bridge">쏠림이 있다고 바로 상한제가 답이 되진 않는다. 상한제는 <b>상영</b>을 묶는 정책이다. '
+            '그러니 먼저 볼 것은 <b>쏠림이 상영 때문에 생겼는지</b>다. → 02</div>', unsafe_allow_html=True)
 
-# ---------------- ② 잠식 ----------------
-section("02 · 잠식", f"대작이 10만 명을 더 모으면, 시장은 {10 * (1 + b):.1f}만 명 커진다",
-        "계절·연도·명절을 통제한 회귀 결과를 \"1위 영화 10만 명\" 기준으로 풀어서")
+# ---------------- ② 상영 (쏠림의 원인) ----------------
+section("02 · 원인", "쏠림은 상영을 몰아줘서가 아니라 관객이 골라서 생겼다",
+        "상위 10편 안에서 순위별 평균 · 1위 영화는 관객 점유율보다 상영 점유율이 낮다")
+open1 = d[(d["rank"] == 1) & (d["weeks_since_open"] == 1)]
+gap_open = (open1["show_sh"] - open1["aud_sh"]).mean() * 100
+c1, c2 = st.columns([1.8, 1], gap="large")
+with c1:
+    gg = gap.loc[1:6]
+    fig = go.Figure()
+    for r, row in gg.iterrows():
+        h = r == 1
+        fig.add_scatter(x=[row["aud_sh"], row["show_sh"]], y=[f"{r}위"] * 2, mode="lines",
+                        line=dict(color=PINK if h else GRAY, width=3 if h else 1.5), hoverinfo="skip")
+    fig.add_scatter(x=gg["aud_sh"], y=[f"{r}위" for r in gg.index], mode="markers", name="관객 점유율",
+                    marker=dict(symbol="square", size=13, color=INK), hovertemplate="관객 %{x:.1%}<extra></extra>")
+    fig.add_scatter(x=gg["show_sh"], y=[f"{r}위" for r in gg.index], mode="markers", name="상영 점유율",
+                    marker=dict(symbol="square", size=13, color=MINT), hovertemplate="상영 %{x:.1%}<extra></extra>")
+    fig.add_annotation(x=gg.loc[1].mean(), y="1위", text=f"<b>{gap1:+.1f}%p</b>", showarrow=False, yshift=18,
+                       font=dict(color=PINK, size=14))
+    base_layout(fig, 320, xaxis=dict(tickformat=".0%", range=[0, max(.5, gg.max().max() + .03)], gridcolor="#E4DED5"),
+                yaxis=dict(autorange="reversed", tickfont=dict(size=14)))
+    st.plotly_chart(fig, config=PLOT_CFG, width="stretch")
+with c2:
+    st.markdown(f"""<div class="legend" style="flex-direction:column;gap:10px;margin:30px 0 18px">
+<span><i class="dot" style="background:{INK}"></i>관객 점유율</span>
+<span><i class="dot" style="background:{MINT}"></i>상영 점유율</span></div>
+<div class="note">1위 영화는 관객의 {gap.loc[1, 'aud_sh']:.0%}를 가져갔지만 상영은 {gap.loc[1, 'show_sh']:.0%}만 받았다.
+개봉 첫 주에는 차이가 <b>{gap_open:+.1f}%p</b>로 더 커진다. 극장이 상영을 몰아준 게 아니라, 틀 때마다 좌석이 찼다.<br><br>
+<b>상한제와 연결하면:</b> 1위 영화는 이미 수요보다 적게 상영됐다. 상영을 더 묶으면 그 영화를 보려던 관객의 좌석이 줄어드는데,
+그 관객이 다른 영화로 갈지는 03에서 본다.<br><br>
+<span style="color:{MUTED};font-size:12px">상위 10편 안에서 계산. 상영 횟수가 절대적으로 많다는 비판(독과점)과
+수요보다 많이 줬다는 비판(몰아주기)은 다른 문제다.</span></div>""", unsafe_allow_html=True)
+
+# ---------------- ③ 잠식 ----------------
+section("03 · 잠식", f"대작이 10만 명을 더 모을 때, 다른 영화에서 줄어든 건 {abs(10 * b):.1f}만 명뿐",
+        f"계절·연도·명절을 통제한 회귀 결과 · 나머지 {10 * (1 + b):.1f}만 명은 대작이 새로 데려온 관객이라, 막아도 다른 영화가 돌려받을 몫이 작다")
 cut = s["top1_aud_만"].quantile(0.95)
 n_big = int((s["top1_aud_만"] > cut).sum())
 drop_big = st.checkbox(f"초대형 흥행 주 제외 (1위 관객 상위 5%, {cut:.0f}만 명 초과 {n_big}주)",
@@ -346,7 +388,7 @@ with c2:
            else f"<b style='color:{PINK}'>유의하지 않음</b> (p = {pw:.2f}): 이 주들만으로는 잠식이 있다고 말하기 어렵다")
     if drop_big:
         msg = (f"초대형 흥행 {n_big}주를 빼면 잠식이 약해진다. 잠식은 평소엔 거의 없고 "
-               f"<b>엔드게임·범죄도시4 같은 초대형 흥행 주</b>에 몰려 있다. ③에서 확인.")
+               f"<b>엔드게임·범죄도시4 같은 초대형 흥행 주</b>에 몰려 있다. 04에서 확인.")
     elif bw < 0:
         msg = ("다른 영화 관객을 <b>조금</b> 가져가지만 그보다 훨씬 많은 새 관객을 데려온다. "
                "위 체크박스로 초대형 흥행 주를 빼 보면 잠식이 어디서 오는지 보인다.")
@@ -387,9 +429,9 @@ with st.container(key="scatter_box"):
                 f'<span><i class="dot" style="background:{PINK}"></i>초대형 흥행 주 (1위 관객 상위 5%)</span></div>',
                 unsafe_allow_html=True)
 
-# ---------------- ③ 사례 ----------------
+# ---------------- ④ 사례 ----------------
 film_years = sorted(big["open_year"].unique().tolist())
-section("03 · 사례", "개봉 첫 주만 흔들리고, 다른 영화는 금방 돌아온다",
+section("04 · 사례", "개봉 첫 주만 흔들리고, 다른 영화는 금방 돌아온다",
         "천만 영화 개봉 전 4주 ~ 개봉 후 8주 · 개봉 연도를 고르고 포스터 아래 버튼으로 영화 선택")
 def keep_year():
     """선택된 연도를 다시 눌러 해제하면 직전 연도로 되돌린다."""
@@ -518,37 +560,6 @@ with cb:
     st.plotly_chart(cf, config=PLOT_CFG, width="stretch")
     st.markdown(legend_cmp, unsafe_allow_html=True)
 st.markdown(summary_html, unsafe_allow_html=True)
-
-# ---------------- ④ 상영 ----------------
-section("04 · 상영", "1위 영화는 오히려 상영을 덜 받았다",
-        "상위 10편 안에서 순위별 평균 · 선이 길수록 관객과 상영이 어긋남")
-open1 = d[(d["rank"] == 1) & (d["weeks_since_open"] == 1)]
-gap_open = (open1["show_sh"] - open1["aud_sh"]).mean() * 100
-c1, c2 = st.columns([1.8, 1], gap="large")
-with c1:
-    gg = gap.loc[1:6]
-    fig = go.Figure()
-    for r, row in gg.iterrows():
-        h = r == 1
-        fig.add_scatter(x=[row["aud_sh"], row["show_sh"]], y=[f"{r}위"] * 2, mode="lines",
-                        line=dict(color=PINK if h else GRAY, width=3 if h else 1.5), hoverinfo="skip")
-    fig.add_scatter(x=gg["aud_sh"], y=[f"{r}위" for r in gg.index], mode="markers", name="관객 점유율",
-                    marker=dict(symbol="square", size=13, color=INK), hovertemplate="관객 %{x:.1%}<extra></extra>")
-    fig.add_scatter(x=gg["show_sh"], y=[f"{r}위" for r in gg.index], mode="markers", name="상영 점유율",
-                    marker=dict(symbol="square", size=13, color=MINT), hovertemplate="상영 %{x:.1%}<extra></extra>")
-    fig.add_annotation(x=gg.loc[1].mean(), y="1위", text=f"<b>{gap1:+.1f}%p</b>", showarrow=False, yshift=18,
-                       font=dict(color=PINK, size=14))
-    base_layout(fig, 320, xaxis=dict(tickformat=".0%", range=[0, max(.5, gg.max().max() + .03)], gridcolor="#E4DED5"),
-                yaxis=dict(autorange="reversed", tickfont=dict(size=14)))
-    st.plotly_chart(fig, config=PLOT_CFG, width="stretch")
-with c2:
-    st.markdown(f"""<div class="legend" style="flex-direction:column;gap:10px;margin:30px 0 18px">
-<span><i class="dot" style="background:{INK}"></i>관객 점유율</span>
-<span><i class="dot" style="background:{MINT}"></i>상영 점유율</span></div>
-<div class="note">1위 영화는 관객의 {gap.loc[1, 'aud_sh']:.0%}를 가져갔지만 상영은 {gap.loc[1, 'show_sh']:.0%}만 받았다.
-개봉 첫 주에는 차이가 <b>{gap_open:+.1f}%p</b>로 더 커진다. 극장이 상영을 몰아준 게 아니라, 틀 때마다 좌석이 찼다.<br><br>
-<span style="color:{MUTED};font-size:12px">상위 10편 안에서 계산. 상영 횟수가 절대적으로 많다는 비판(독과점)과
-수요보다 많이 줬다는 비판(몰아주기)은 다른 문제다.</span></div>""", unsafe_allow_html=True)
 
 # ---------------- ⑤ 반전 ----------------
 section("05 · 반전", "더 크게 줄어든 건 중간급 한국영화였다",
