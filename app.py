@@ -3,6 +3,8 @@
 실행: streamlit run app.py
 데이터: data/weekly_summary.csv, data/weekly_clean.csv (clean_weekly.py 결과)
 포스터: assets/posters/*.jpg, assets/posters/posters.json (KOBIS 영화명 → 파일)
+
+구성: 결론 → 분석 결과 4개(카드) → 근거 01~05
 """
 
 import json
@@ -48,13 +50,17 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .lede {{ font-size: 17px; color: #5A524C; line-height: 1.65; max-width: 900px; margin-bottom: 8px; }}
 .kpis {{ display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid {INK};
          border-bottom: 1px solid #CFC6BA; margin: 10px 0 8px; }}
-.kpi {{ padding: 20px 22px 18px; border-left: 1px solid #CFC6BA; }}
+.kpi {{ padding: 20px 22px 18px; border-left: 1px solid #CFC6BA; display: flex; flex-direction: column; }}
 .kpi:first-child {{ border-left: none; padding-left: 0; }}
+.kpi .k {{ font-size: 12px; font-weight: 700; color: {PINK}; letter-spacing: .08em; margin-bottom: 8px; }}
 .kpi .n {{ font-size: 36px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }}
-.kpi .l {{ font-size: 13px; color: {MUTED}; margin-top: 6px; line-height: 1.45; }}
+.kpi .l {{ font-size: 13px; color: {MUTED}; margin-top: 6px; line-height: 1.45; flex: 1; }}
+.kpi a.go {{ font-size: 12px; font-weight: 700; color: {INK}; text-decoration: none; margin-top: 12px;
+             border-bottom: 1px solid {INK}; align-self: flex-start; }}
+.kpi a.go:hover {{ color: {PINK}; border-color: {PINK}; }}
 @media (max-width: 760px) {{ .kpis {{ grid-template-columns: repeat(2, 1fr); }}
   .kpi:nth-child(3) {{ border-left: none; padding-left: 0; }} }}
-.sec {{ border-top: 2px solid {INK}; margin-top: 44px; padding-top: 26px; }}
+.sec {{ border-top: 2px solid {INK}; margin-top: 44px; padding-top: 26px; scroll-margin-top: 60px; }}
 .num {{ font-size: 13px; font-weight: 700; color: {PINK}; letter-spacing: .08em; }}
 .h2 {{ font-family: {FONT}; font-size: clamp(24px, 3vw, 30px); font-weight: 700;
        margin: 8px 0 6px; letter-spacing: -.01em; line-height: 1.3; }}
@@ -71,8 +77,11 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .fa {{ font-size: 12px; font-weight: 700; color: {PINK}; margin-bottom: 4px; }}
 .policy {{ background: {INK}; color: #F2EEE8; padding: 28px 32px; margin-top: 18px; }}
 .policy .k {{ font-size: 12px; letter-spacing: .12em; color: {PINK_T}; font-weight: 700; }}
-.policy .t {{ font-family: {FONT}; font-size: clamp(22px, 2.6vw, 28px); font-weight: 700; margin: 8px 0 14px; line-height: 1.35; }}
+.policy .t {{ font-family: {FONT}; font-size: clamp(22px, 2.6vw, 28px); font-weight: 700; margin: 8px 0 10px; line-height: 1.35; }}
+.policy .s {{ color: #DCD4CA; font-size: 16px; line-height: 1.7; }}
+.policy .s b {{ color: #FFFFFF; }}
 .policy li {{ color: #DCD4CA; font-size: 15px; line-height: 1.7; }}
+.ev {{ margin-top: 64px; font-size: 13px; font-weight: 700; letter-spacing: .12em; color: {MUTED}; }}
 .foot {{ font-size: 12px; color: {MUTED}; margin-top: 30px; line-height: 1.7; }}
 div[data-testid="stImage"] img {{ border-radius: 0; }}
 div[data-testid="stExpander"] details {{ border-radius: 0; border-color: #CFC6BA; background: #F7F4EF; }}
@@ -98,7 +107,8 @@ button[data-variant="segmented_control"][aria-checked="true"] * {{ background: {
 
 
 def section(num, title, sub):
-    st.markdown(f'<div class="sec"><div class="num">{num}</div><div class="h2">{title}</div>'
+    # id를 달아 두면 위 결과 카드의 "근거 보기"를 눌렀을 때 이 섹션으로 내려온다
+    st.markdown(f'<div class="sec" id="sec-{num[:2]}"><div class="num">{num}</div><div class="h2">{title}</div>'
                 f'<div class="sub">{sub}</div></div>', unsafe_allow_html=True)
 
 
@@ -166,58 +176,111 @@ def window(s, d, name, before=4, after=8):
     return w, od
 
 
+def peak_stats(win):
+    """이 영화를 가장 많이 본 주(정점)에 1위가 아닌 영화들이 얼마나 변했고, 언제 돌아왔나"""
+    base = win.loc[win["rel_week"] < 0, "rest"].mean()
+    pk = win.loc[win["audiCnt"].idxmax()]
+    pr = int(pk["rel_week"])
+    if pk["rest"] >= base:
+        rec = 0
+    else:
+        hit = win.loc[(win["rel_week"] > pr) & (win["rest"] >= base), "rel_week"]
+        rec = int(hit.iloc[0]) - pr if len(hit) else None
+    return pr, pk["rest"] / base - 1, rec
+
+
+@st.cache_data
+def all_peaks(names):
+    return {n: peak_stats(window(s_all, d_all, n)[0]) for n in names}
+
+
 s_all, d_all, POSTERS = load()
 LAST_WEEK = s_all["weekEnd"].max()
 sizes_all = film_sizes(d_all)
-
-# ---------------- 헤더 ----------------
-st.markdown(f"""
-<div class="tag">KOBIS 주간 박스오피스 · 2019, 2023–{LAST_WEEK:%Y.%m} · {len(s_all)}주</div>
-<div class="h1">천만 영화는<br>다른 영화에게 득일까, 실일까</div>
-<div class="lede">극장은 줄고 관객은 소수 대작에 몰린다. 그래서 스크린 상한제처럼 대작을 규제하자는 말이 나온다.<br>
-대작을 막으면 다른 영화가 살아날까? {len(s_all)}주의 박스오피스로 확인해 보면 이야기가 조금 다르다.</div>
-""", unsafe_allow_html=True)
 
 years = YEARS  # 2020~2022년은 코로나로 극장 상황이 비정상이라 수집하지 않았다
 s = s_all[s_all["year"].isin(years)].copy()
 d = d_all[d_all["year"].isin(years)].copy()
 sizes = sizes_all[sizes_all["open_year"].isin(years)]
 
-# 공통 계산
+# ---------------- 공통 계산 (맨 위 결론·결과 카드에 쓰려고 먼저 계산) ----------------
 share = s.groupby("year")[["top1_share", "top3_share"]].mean()
+# 02 잠식
 b, lo, hi, p, _, _ = regress(s)
+# 03 사례: 천만 영화 11편의 정점 주
+big = sizes_all[sizes_all["final_aud"] >= 1e7].sort_values("final_aud", ascending=False)
+big = big[big["movieNm"].isin(POSTERS)]
+peaks = all_peaks(tuple(big["movieNm"]))
+pk_df = pd.DataFrame([(n, *v) for n, v in peaks.items()], columns=["film", "pr", "chg", "rec"])
+pk_df = pk_df.assign(g=(pk_df["pr"] > 0).astype(int)).sort_values(["g", "chg"]).reset_index(drop=True)
+g0, g1 = pk_df[pk_df["pr"] == 0], pk_df[pk_df["pr"] > 0]
+# 04 상영
 g = d.groupby("weekEnd")
 d["aud_sh"] = d["audiCnt"] / g["audiCnt"].transform("sum")
 d["show_sh"] = d["showCnt"] / g["showCnt"].transform("sum")
 gap = d.groupby("rank")[["aud_sh", "show_sh"]].mean()
 gap1 = (gap.loc[1, "show_sh"] - gap.loc[1, "aud_sh"]) * 100
+# 05 반전
+yr = s.groupby("year")[["top1_aud_만", "others_aud_만"]].mean()
+later = [y for y in years if y != 2019]
+d1 = yr.loc[later, "top1_aud_만"].mean() / yr.loc[2019, "top1_aud_만"] - 1
+d2 = yr.loc[later, "others_aud_만"].mean() / yr.loc[2019, "others_aud_만"] - 1
 mid = sizes[sizes["규모"] == "100~500만 (허리)"]
 mid_n = mid.groupby("open_year").size().reindex(years, fill_value=0)
 mid_kr = mid[mid["is_korean"] == True].groupby("open_year").size().reindex(years, fill_value=0)
 full_years = [y for y in years if y < LAST_WEEK.year] or years  # 진행 중인 해는 편수 비교에서 뺀다
+full_n = [y for y in full_years if y != 2019]
+kr_txt = f"{mid_kr[full_n].min()}~{mid_kr[full_n].max()}" if len(full_n) > 1 else f"{mid_kr[full_n[0]]}" if full_n else ""
 
-top_year = share["top1_share"].idxmax()
 last = years[-1]
-kpi_mid = (f"{mid_n[full_years[0]]} → {mid_n[full_years[-1]]}" if len(full_years) > 1
-           else f"{mid_n[full_years[0]]}편")
+
+# ---------------- 헤더 ----------------
 st.markdown(f"""
-<div class="kpis">
-  <div class="kpi"><div class="n" style="color:{PINK}">{share.loc[last, 'top1_share']:.1%}</div>
-    <div class="l">{last}년 1위 영화의<br>주 평균 관객 점유율{' · 수집한 연도 중 최고' if top_year == last and len(years) > 1 else ''}</div></div>
-  <div class="kpi"><div class="n">{10 * (1 + b):+.1f}만</div>
-    <div class="l">1위가 10만 명 더 모을 때<br>늘어나는 전체 관객</div></div>
-  <div class="kpi"><div class="n" style="color:{MINT_TXT}">{gap1:+.1f}%p</div>
-    <div class="l">1위 영화의 상영 점유율 −<br>관객 점유율</div></div>
-  <div class="kpi"><div class="n">{kpi_mid}</div>
-    <div class="l">허리 영화(최종 100~500만) 수<br>{full_years[0]}{' → ' + str(full_years[-1]) if len(full_years) > 1 else ''} 개봉</div></div>
+<div class="tag">KOBIS 주간 박스오피스 · 2019, 2023–{LAST_WEEK:%Y.%m} · {len(s_all)}주</div>
+<div class="h1">천만 영화는<br>다른 영화에게 득일까, 실일까</div>
+<div class="lede">극장은 줄고 관객은 소수 대작에 몰린다. 그래서 스크린 상한제처럼 대작을 규제하자는 말이 나온다.<br>
+대작을 막으면 다른 영화가 살아날까? {len(s_all)}주의 박스오피스로 확인했다.</div>
+""", unsafe_allow_html=True)
+
+# ---------------- 결론 ----------------
+st.markdown(f"""
+<div class="policy">
+  <div class="k">결론</div>
+  <div class="t">대작을 막아도 다른 영화가 살아나는 효과는 작고 짧다</div>
+  <div class="s">줄어든 건 <b>극장 시장 전체</b>이고, 그 안에서 더 크게 줄어든 <b>중간급 한국영화</b>를 들여다봐야 한다.</div>
 </div>
 """, unsafe_allow_html=True)
 
-# ---------------- ① 쏠림 ----------------
+# ---------------- 분석 결과 4개 (각 카드 → 아래 근거 섹션) ----------------
+rec_max = g0["rec"].dropna().max()
+rec_n = f"{int(rec_max)}주 안" if pd.notna(rec_max) else "—"
+st.markdown(f"""
+<div class="kpis" style="margin-top:22px">
+  <div class="kpi"><div class="k">결과 1 · 잠식이 작다</div>
+    <div class="n" style="color:{PINK}">{10 * b:+.1f}만</div>
+    <div class="l">1위가 10만 명 더 모을 때<br>다른 영화 관객 변화<br>(전체 시장은 {10 * (1 + b):+.1f}만)</div>
+    <a class="go" href="#sec-02">근거 02 ↓</a></div>
+  <div class="kpi"><div class="k">결과 2 · 영향이 짧다</div>
+    <div class="n" style="color:{MINT_TXT}">{rec_n}</div>
+    <div class="l">천만 영화 개봉 주에 줄었던<br>다른 영화 관객이<br>개봉 전 수준으로 회복</div>
+    <a class="go" href="#sec-03">근거 03 ↓</a></div>
+  <div class="kpi"><div class="k">결과 3 · 몰아주기 없음</div>
+    <div class="n">{gap1:+.1f}%p</div>
+    <div class="l">1위 영화의 상영 점유율 −<br>관객 점유율<br>(관객보다 상영을 덜 받음)</div>
+    <a class="go" href="#sec-04">근거 04 ↓</a></div>
+  <div class="kpi"><div class="k">결과 4 · 진짜 변화</div>
+    <div class="n">{mid_kr[2019]} → {kr_txt}편</div>
+    <div class="l">중간급(최종 100~500만) 한국영화<br>2019년 → 이후 연간 개봉<br>(시장 전체는 {d2:+.0%})</div>
+    <a class="go" href="#sec-05">근거 05 ↓</a></div>
+</div>
+<div class="ev">근거 · 위 결과가 나온 분석</div>
+""", unsafe_allow_html=True)
+
+# ---------------- ① 쏠림 (배경) ----------------
 wy = st.session_state.get("waffle_year", last) if st.session_state.get("waffle_year") in years else last
 cr1, cr3 = share.loc[wy, "top1_share"], share.loc[wy, "top3_share"]
-section("01 · 현상", f"{wy}년, 관객 100명 중 {round(cr1 * 100)}명이 1위 영화를 봤다",
-        "주 평균 관객 점유율")
+section("01 · 배경", f"{wy}년, 관객 100명 중 {round(cr1 * 100)}명이 1위 영화를 봤다",
+        "주 평균 관객 점유율 · 쏠림이 심해지니 대작 규제 이야기가 나온다")
 wy = st.radio("점으로 볼 연도", years, index=years.index(wy), horizontal=True, key="waffle_year",
               label_visibility="collapsed")
 c1, c2 = st.columns([1, 1.9], gap="large")
@@ -325,8 +388,6 @@ with st.container(key="scatter_box"):
                 unsafe_allow_html=True)
 
 # ---------------- ③ 사례 ----------------
-big = sizes_all[sizes_all["final_aud"] >= 1e7].sort_values("final_aud", ascending=False)
-big = big[big["movieNm"].isin(POSTERS)]
 film_years = sorted(big["open_year"].unique().tolist())
 section("03 · 사례", "개봉 첫 주만 흔들리고, 다른 영화는 금방 돌아온다",
         "천만 영화 개봉 전 4주 ~ 개봉 후 8주 · 개봉 연도를 고르고 포스터 아래 버튼으로 영화 선택")
@@ -362,25 +423,6 @@ for col, (_, r) in zip(cols, yb.iterrows()):
 w, od = window(s_all, d_all, name)
 pre, post, w0 = w["rel_week"] < 0, w["rel_week"].between(0, 3), w["rel_week"] == 0
 chg = lambda col, m: w.loc[m, col].mean() / w.loc[pre, col].mean() - 1
-def peak_stats(win):
-    """이 영화를 가장 많이 본 주(정점)에 1위가 아닌 영화들이 얼마나 변했고, 언제 돌아왔나"""
-    base = win.loc[win["rel_week"] < 0, "rest"].mean()
-    pk = win.loc[win["audiCnt"].idxmax()]
-    pr = int(pk["rel_week"])
-    if pk["rest"] >= base:
-        rec = 0
-    else:
-        hit = win.loc[(win["rel_week"] > pr) & (win["rest"] >= base), "rel_week"]
-        rec = int(hit.iloc[0]) - pr if len(hit) else None
-    return pr, pk["rest"] / base - 1, rec
-
-
-@st.cache_data
-def all_peaks(names):
-    return {n: peak_stats(window(s_all, d_all, n)[0]) for n in names}
-
-
-peaks = all_peaks(tuple(big["movieNm"]))
 pr, pchg, rec = peaks[name]
 pk_txt = "개봉 주" if pr == 0 else f"개봉 +{pr}주"
 rec_txt, rec_col = ("안 줄어듦", MINT_TXT) if rec == 0 else (f"{rec}주 뒤", MINT_TXT) if rec else ("8주 넘게", PINK)
@@ -440,9 +482,6 @@ base_layout(fig, 380, hovermode="x", hoverdistance=-1, spikedistance=-1,
                        ticktext=["개봉" if v == 0 else f"{v:+d}" for v in w["rel_week"]],
                        gridcolor="rgba(0,0,0,0)", title=dict(text="개봉 주 기준 몇 주째", font=dict(size=12, color=MUTED))),
             yaxis=dict(gridcolor="#E4DED5", title=dict(text="관객 (만 명)", font=dict(size=12, color=MUTED))))
-pk_df = pd.DataFrame([(n, *v) for n, v in peaks.items()], columns=["film", "pr", "chg", "rec"])
-pk_df = pk_df.assign(g=(pk_df["pr"] > 0).astype(int)).sort_values(["g", "chg"]).reset_index(drop=True)
-g0, g1 = pk_df[pk_df["pr"] == 0], pk_df[pk_df["pr"] > 0]
 sel = pk_df["film"] == name
 legend_area = (f'<div class="legend"><span><i class="dot" style="background:{PINK}"></i>{name}</span>'
                f'<span><i class="dot" style="background:{GRAY_L}"></i>그 주 1위 (다른 작품)</span>'
@@ -473,7 +512,7 @@ with ca:
     st.plotly_chart(fig, config=PLOT_CFG, width="stretch")
     st.markdown(legend_area, unsafe_allow_html=True)
 with cb:
-    st.markdown('<div style="font-weight:700;font-size:15px">11편 비교</div>'
+    st.markdown(f'<div style="font-weight:700;font-size:15px">{len(pk_df)}편 비교</div>'
                 f'<div style="font-size:12px;color:{MUTED};margin-top:2px">정점 주 1위가 아닌 영화들 변화</div>',
                 unsafe_allow_html=True)
     st.plotly_chart(cf, config=PLOT_CFG, width="stretch")
@@ -514,11 +553,7 @@ with c2:
 # ---------------- ⑤ 반전 ----------------
 section("05 · 반전", "더 크게 줄어든 건 중간급 한국영화였다",
         "대작이 범인이 아니라면, 무엇이 달라졌을까")
-# 다리: 시장 전체가 같이 줄었다 (1위 / 1위가 아닌 영화들 주 평균)
-yr = s.groupby("year")[["top1_aud_만", "others_aud_만"]].mean()
-later = [y for y in years if y != 2019]
-d1 = yr.loc[later, "top1_aud_만"].mean() / yr.loc[2019, "top1_aud_만"] - 1
-d2 = yr.loc[later, "others_aud_만"].mean() / yr.loc[2019, "others_aud_만"] - 1
+# 다리: 시장 전체가 같이 줄었다 (1위 / 1위가 아닌 영화들 주 평균) - yr, d1, d2는 위 공통 계산
 bc1, bc2 = st.columns([1.5, 1], gap="large")
 with bc1:
     bf = go.Figure()
@@ -578,8 +613,6 @@ rr_txt = f"상위 10편 재개봉작 주 {rr.iloc[0]:.2f}편 → {rr.iloc[-1]:.2
 st.markdown(f'<div class="legend"><span><i class="dot" style="background:{MINT};opacity:.55"></i>한국영화</span>'
             f'<span><i class="dot" style="background:{MINT};opacity:.2"></i>외화 포함 허리 영화 전체</span>'
             f'<span style="margin-left:auto">{rr_txt}</span></div>', unsafe_allow_html=True)
-full_n = [y for y in full_years if y != 2019]
-kr_txt = f"{mid_kr[full_n].min()}~{mid_kr[full_n].max()}" if len(full_n) > 1 else f"{mid_kr[full_n[0]]}" if full_n else ""
 fo = mid_n - mid_kr
 fo_txt = f"{fo[full_n].min()}~{fo[full_n].max()}" if len(full_n) > 1 else f"{fo[full_n[0]]}" if full_n else ""
 st.markdown(f'<div class="note" style="margin-top:16px">시장이 절반으로 주는 동안, 허리 영화 중 한국영화는 '
