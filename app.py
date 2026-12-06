@@ -83,6 +83,8 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .bridge {{ margin-top: 26px; font-size: 15px; line-height: 1.7; background: #FFFFFF; border: 1px solid #E6E0D7; padding: 16px 20px; }}
 .bridge b {{ color: {PINK}; }}
 .policy .s b {{ color: #FFFFFF; }}
+.policy .lim {{ margin-top: 20px; padding-top: 16px; border-top: 1px solid #4A4044; font-size: 13px; color: #B9B0A5; line-height: 1.8; }}
+.policy .lim b {{ color: #DCD4CA; margin-right: 4px; }}
 .policy li {{ color: #DCD4CA; font-size: 15px; line-height: 1.7; }}
 .ev {{ margin-top: 64px; font-size: 13px; font-weight: 700; letter-spacing: .12em; color: {MUTED}; }}
 .foot {{ font-size: 12px; color: {MUTED}; margin-top: 30px; line-height: 1.7; }}
@@ -255,6 +257,11 @@ st.markdown(f"""
   <div class="s">쏠림은 극장이 상영을 몰아줘서가 아니라 <b>관객이 골라서</b> 생겼다.
   그래서 상영을 묶어도 다른 영화로 갈 관객이 적다.<br>
   줄어든 건 <b>극장 시장 전체</b>이고, 그 안에서 더 크게 줄어든 <b>중간급 한국영화</b>를 들여다봐야 한다.</div>
+  <div class="lim"><b>데이터의 한계</b>
+  · 상관관계 분석이라 상한제를 실제로 했을 때의 효과를 직접 보여주진 못한다
+  · KOBIS는 상위 10편만 줘서 전체 관객은 매출 점유율로 역산한 추정치다 (영화별 티켓 가격이 비슷하다는 가정)
+  · 상영 점유율은 상위 10편 안에서 계산해, 절대 스크린 수(독과점)는 따로 봐야 한다
+  · 2020~2022년은 코로나로 제외했고, {LAST_WEEK.year}년은 {LAST_WEEK:%m월 %d일} 주까지다</div>
 </div>
 """, unsafe_allow_html=True)
 
